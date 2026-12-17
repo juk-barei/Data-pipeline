@@ -1,6 +1,42 @@
-# Pipeline Workflow — Sequence Diagram
+# Pipeline Workflow — Sequence Diagrams
 
 End-to-end workflow from `seed_wallets.csv` (`hop = 0`) through `CrawlerWorker`, `TronGrid API`, `ExpanderWorker`, and the five files in the Local CSV Store.
+
+## High-Level Overview (Concept)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Queue as Crawl Queue
+    participant Crawler as Crawler
+    participant API as TronGrid API
+    participant Store as CSV Store
+    participant Expander as Expander
+
+    Note over Queue: Start with seed wallets (Hop 0)
+
+    loop Repeat until Hop 5 is complete
+        Queue->>Crawler: Pick next wallets to crawl
+        Crawler->>API: Fetch account & transfer history
+        API-->>Crawler: Account + TRX / USDT transfers
+        Crawler->>Store: Save accounts & transactions
+        Crawler-->>Queue: Mark wallets as synced
+
+        Queue->>Expander: Pick synced wallets
+        Store-->>Expander: Read their transfer counterparties
+        Expander->>Store: Save wallet-to-wallet hop links
+        Expander->>Queue: Queue newly found wallets (Hop + 1)
+        Note over Expander: Skip high-volume hubs (supernodes) & Hop 5
+    end
+```
+
+1. **Start:** Load verified seed wallets (`Hop 0`) into the crawl queue.
+2. **Crawl:** Fetch each wallet's account and transfer history from TronGrid and save them to CSV files.
+3. **Expand:** Read transfer counterparties, record wallet-to-wallet hop links, and enqueue new wallets (`Hop + 1`) up to 5 hops while skipping supernodes.
+
+---
+
+## Detailed Workflow
 
 ```mermaid
 sequenceDiagram
